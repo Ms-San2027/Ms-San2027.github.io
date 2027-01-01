@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blockly Robot</title>
+  <style>
+    body {
+      margin: 24px;
+      font-family: Arial, sans-serif;
+    }
+
+    #track {
+      font-size: 28px;
+    }
+
+    #workspace {
+      height: 420px;
+      border: 1px solid #777;
+    }
+  </style>
+</head>
+<body>
+  <h1>Blockly Robot</h1>
+  <p id="instructions">Drag a Move right block into the workspace.</p>
+
+  <!-- Show the Run button and place the robot on the first square. -->
+  <button id="run" type="button" disabled>Run</button>
+  <p id="track">🤖⬜⬜⬜⬜⬜</p>
+  <div id="workspace"></div>
+
+  <!-- Load Blockly before creating the blocks and workspace. -->
+  <script src="https://cdn.jsdelivr.net/npm/blockly@12.3.1/blockly.min.js"></script>
+  <script>
+    if (typeof Blockly === 'undefined') {
+      document.getElementById('instructions').textContent =
+        'Blockly could not load. Check your internet connection and refresh.';
+    } else {
+      // message0 is the text pupils see. The type is Blockly's internal name.
+      // The two statement connections let the blocks snap together.
+      Blockly.defineBlocksWithJsonArray([
+        {
+          type: 'robot_move_forward',
+          message0: 'Move right',
+          previousStatement: null,
+          nextStatement: null,
+          colour: 210
+        }
+      ]);
+
+      // Create the workspace with one block available in the toolbox.
+      const workspace = Blockly.inject('workspace', {
+        toolbox: {
+          kind: 'flyoutToolbox',
+          contents: [{ kind: 'block', type: 'robot_move_forward' }]
+        },
+        trashcan: true
+      });
+
+      const runButton = document.getElementById('run');
+      const track = document.getElementById('track');
+
+      // The six squares are numbered from 0 to 5 inside the program.
+      const lastSquare = 5;
+
+      function drawRobot(position) {
+        // Draw the empty squares before and after the robot.
+        track.textContent =
+          '⬜'.repeat(position) + '🤖' + '⬜'.repeat(lastSquare - position);
+      }
+
+      runButton.addEventListener('click', async () => {
+        // Reset the robot each time Run is pressed.
+        runButton.disabled = true;
+        let position = 0;
+        drawRobot(position);
+
+        // Start with the first block in the topmost stack.
+        let block = workspace.getTopBlocks(true)[0];
+
+        while (block && position < lastSquare) {
+          // Pause so pupils can see each step, then move one square right.
+          await new Promise(resolve => setTimeout(resolve, 350));
+          position += 1;
+          drawRobot(position);
+
+          // Follow the connection to the next snapped block.
+          block = block.getNextBlock();
+        }
+
+        runButton.disabled = false;
+      });
+
+      // Enable Run once the workspace and button are connected.
+      runButton.disabled = false;
+    }
+  </script>
+</body>
+</html>

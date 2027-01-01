@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blockly Practice Quest · Set 3 · Drawing Challenges</title>
+<!-- CSS controls how the practice page looks. -->
+<style>
+/* Page spacing keeps the game centred on wide screens. */
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6fc;color:#1d2440;font:16px system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:24px}
+h1,h2{margin:0 0 12px}
+/* Grade, puzzle and action buttons wrap when space runs out. */
+nav,.actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+button{font:inherit;font-weight:650;cursor:pointer;border:2px solid #c4c9df;border-radius:9px;padding:9px 14px;background:white;color:#252964}
+button[aria-pressed="true"],#run{background:#4135a1;color:white;border-color:#4135a1}
+button:disabled{opacity:.6;cursor:default}
+/* The play area puts the robot board beside the Blockly workspace. */
+.panel{background:white;border:1px solid #d8dbee;border-radius:14px;padding:20px}
+.play{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2fr);gap:16px}
+/* The board has five equal columns. Visited squares change colour. */
+#board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;max-width:340px}
+.cell{background:#edf0ff;border-radius:6px;aspect-ratio:1;display:grid;place-items:center;font-size:clamp(16px,4vw,26px)}
+.visited{background:#d9f2eb}
+.cell.blocked-puddle,.cell.at-flag{position:relative}
+.cell.blocked-puddle::before{content:"";position:absolute;inset:18%;border:3px solid #b42318;border-radius:50%;background:linear-gradient(45deg,transparent calc(50% - 1.5px),#b42318 calc(50% - 1.5px),#b42318 calc(50% + 1.5px),transparent calc(50% + 1.5px));pointer-events:none}
+.blocked-puddle .water-drop{position:relative;font-size:.8em}
+.flag-marker{position:absolute;right:5%;bottom:3%;font-size:.55em;line-height:1}
+/* Give the blocks a fixed area and style the feedback underneath. */
+#workspace{height:380px;border:1px solid #c4c9df;overflow:hidden}
+#feedback{padding:12px;background:#eef1ff;border-radius:8px}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:650}
+/* On smaller screens, stack the board and the workspace vertically. */
+@media(max-width:690px){main{padding:12px}.play{grid-template-columns:1fr}.panel{padding:12px}}
+canvas{display:block;width:100%;max-width:320px;margin:5px 0 12px;background:#f6f8ff;border:1px solid #d8dbee;border-radius:8px}.editor{position:relative}.trash{position:absolute;bottom:11px;right:13px;color:#242955;background:white;padding:2px 7px;border-radius:4px;font-weight:700;pointer-events:none}#workspace{height:490px}</style>
+<main>
+<h1>Blockly Practice Quest · Set 3 · Drawing Challenges</h1>
+<p>Choose a level, try a puzzle and run your blocks. You can try again as often as you like.</p>
+<!-- JavaScript fills these two menus with grade and puzzle buttons. -->
+<nav id="levels" aria-label="Choose a level"></nav>
+<nav id="puzzles" aria-label="Choose a puzzle"></nav>
+<section class="panel">
+<!-- The selected puzzle supplies the heading and instructions. -->
+<h2 id="title"></h2>
+<p id="task"></p>
+<div class="play">
+<div>
+<!-- JavaScript draws the robot board here. Run and Reset start disabled until Blockly is ready. -->
+<strong>Target drawing</strong><canvas id="target" width="320" height="240">Target drawing</canvas><strong>Your drawing</strong><canvas id="drawing" width="320" height="240">Your drawing</canvas>
+<p>Triangle = pen position and direction.</p>
+<div class="actions"><button id="run" disabled>Run blocks</button><button id="reset" disabled>Reset puzzle</button></div>
+</div>
+<!-- Blockly puts the draggable toolbox and the block-building area here. -->
+<div><div class="editor"><div id="workspace" aria-label="Blockly workspace"></div><span class="trash">Trash</span></div><p>Drag unused blocks to the Trash icon.</p></div>
+</div>
+<!-- This area shows the result and holds the explanations pupils can open. -->
+<p id="feedback" role="status">Press Run blocks to check your program.</p>
+<details id="explanation"><summary>How the blocks should work</summary><p id="why"></p></details>
+<details id="solution"><summary>Show one solution</summary><p id="answer"></p></details>
+</section>
+</main>
+<!-- Load Blockly before the JavaScript below sets up the game. -->
+<script src="https://cdn.jsdelivr.net/npm/blockly@12.3.1/blockly.min.js"></script>
+<script>
+function toolbox() {
+  return {kind:'flyoutToolbox',contents:puzzle.tools.map(type=>({kind:'block',type}))};
+}
+// Turn a starter stack into the saved format Blockly can load.
+function blockState(steps) {
+  if (!steps.length) return;
+  const [step,...rest] = steps;
+  const saved = {type:step.type};
+  if (step.n !== undefined) saved.fields = {N:step.n};
+  // DO holds the inner commands. ELSE holds the other branch of a decision.
+  for (const [name,branch] of [['DO',step.body],['ELSE',step.other]]) {
+    if (branch?.length) (saved.inputs ??= {})[name] = {block:blockState(branch)};
+  }
+  // Save the next block underneath and repeat until the stack is complete.
+  if (rest.length) saved.next = {block:blockState(rest)};
+  return saved;
+}
+function button(label,active,action) {
+  const element = document.createElement('button');
+  element.textContent = label;
+  element.setAttribute('aria-pressed',String(active));
+  element.onclick = action;
+  return element;
+}
+const get = id => document.getElementById(id);
+const step = (type,n) => ({type,n});
+const move = n => step('forward',n);
+const right = n => step('right',n);
+const left = n => step('left',n);
+const up = step('penUp'), down = step('penDown');
+const repeat = (n,...body) => ({type:'repeat',n,body});
+const box = size => repeat(4,move(size),right(90));
+const turnAndMove = (angle,distance) => [right(angle),move(distance)];
+const outline = [move(6),right(90),move(8),right(90),move(6),right(90),move(8),right(90)];
+const candle = [down,left(90),move(2),right(180),move(2),left(90),up,move(2)];
+const cake = count => [...outline,up,move(1),repeat(count,...candle)];
+const lighthouse = [
+  move(4),right(90),move(7),right(90),move(4),right(90),move(7),right(90),
+  up,move(2),down,
+  {type:'beam',body:[...turnAndMove(0,6),...turnAndMove(135,4)],
+    other:[...turnAndMove(180,6),left(135),move(4)]}
+];
+const gift = [move(6),right(90),move(6),right(90),move(6),right(90)];
+const puzzles = [
+  {level:0,name:'Finish the Gift Box',start:[7,3],task:'Run the starter. Add the move that closes the box.',
+    starter:gift,answer:[...gift,move(6)],hint:'The pen is already facing the missing side. Count its length.'},
+  {level:0,name:'Slanted Picture Frame',start:[10,3],task:'Build the four sides of the slanted frame. The pen starts facing right. Use 45-degree turns for diagonal lines.',
+    answer:[right(45),move(3),right(90),move(5),right(90),move(5),right(90),move(3)],
+    hint:'Each corner after the first diagonal is a quarter-turn.'},
+  {level:1,name:'Box and Ribbon',start:[6,3],task:'Use a repeat to draw the box. Then lift the pen to reach each ribbon’s starting point.',
+    answer:[box(8),up,move(4),right(90),down,move(8),up,right(180),move(4),left(90),move(4),right(180),down,move(8)],
+    needs:'repeat',hint:'The ribbon crosses halfway along each side. Lift the pen whenever you reposition it.'},
+  {level:1,name:'Three Signal Flags',start:[3,4],task:'Draw three separate squares using a repeat inside another repeat. Lift the pen between flags.',
+    answer:[repeat(3,down,box(3),up,move(5))],needs:'nested',
+    hint:'Put the square loop and the pen-up move to the next flag inside the outer repeat.'},
+  {level:2,name:'Fix the Birthday Cake',start:[6,5],task:'Run the starter and find out why it draws too few candles. Fix the repeat so all three appear.',
+    starter:cake(2),answer:cake(3),needs:'repeat',hint:'One trip through the loop draws one candle, then moves the pen to the next candle.'},
+  {level:2,name:'Lighthouse Signals',start:[8,5],task:'Draw the tower once in your code. Use If boat is east to choose the beam. Run checks both boats.',
+    answer:lighthouse,needs:'beam',hint:'Move to the middle of the tower top with the pen lifted. Then use the two branches to draw towards opposite sides.'}
+];
+let workspace, puzzle, level=0, generation=0;
+const labels=['Grades 3–4','Grades 5–6','Grades 7–8'];
+const names={forward:'Move forward',right:'Turn right',left:'Turn left',penUp:'Pen up',penDown:'Pen down',repeat:'Repeat',beam:'If boat is east'};
+const key=(a,b)=>[a.join(','),b.join(',')].sort().join('|');
+const delta=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+function simulate(p,program,east){
+  let point=p.start, heading=0, ink=true, commands=0, error='';
+  const lines=new Map(), frames=[], used=new Set();
+  function run(steps,depth=0){
+    for(const {type,n,body,other} of steps){
+      if(error) return;
+      if(++commands>500){error='Too many commands. Check the repeat counts.';return;}
+      used.add(type);
+      if(type==='repeat'){
+        if(depth) used.add('nested');
+        for(let i=0;i<n&&!error;i++) run(body,depth+1);
+      }else if(type==='beam') run(east?body:other,depth);
+      else if(type==='penUp'||type==='penDown') ink=type==='penDown';
+      else if(type==='left'||type==='right') heading=(heading+8+(type==='right'?1:-1)*n/45)%8;
+      else if(type==='forward'){
+        const [dx,dy]=delta[heading];
+        for(let i=0;i<n;i++){
+          const next=[point[0]+dx,point[1]+dy];
+          if(next.some((v,j)=>v<0||v>(j?14:20))){error='The pen went off the grid. Check its direction and distance.';return;}
+          const line=ink?[point,next]:null;
+          if(line) lines.set(key(...line),line);
+          point=next;
+          frames.push({point,heading,line});
+        }
+      }
+    }
+  }
+  run(program);
+  return {lines,frames,used,error,point,heading};
+}
+function paint(id,lines,marker,extras=[],missing=[]){
+  const canvas=get(id), ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,320,240);
+  const xy=([x,y])=>[10+x*15,15+y*15];
+  ctx.fillStyle='#b6bfdc';
+  for(let x=0;x<=20;x++)for(let y=0;y<=14;y++){
+    const [a,b]=xy([x,y]);ctx.fillRect(a-1,b-1,2,2);
+  }
+  function strokes(segments,colour,dash){
+    ctx.strokeStyle=colour;ctx.lineWidth=3;ctx.lineCap='round';ctx.setLineDash(dash);
+    ctx.beginPath();
+    for(const [a,b] of segments){ctx.moveTo(...xy(a));ctx.lineTo(...xy(b));}
+    ctx.stroke();ctx.setLineDash([]);
+  }
+  strokes(lines,'#4135a1',[]);
+  strokes(extras,'#b42318',[]);
+  strokes(missing,'#087465',[3,4]);
+  if(marker){
+    ctx.save();ctx.translate(...xy(marker.point));ctx.rotate(marker.heading*Math.PI/4);
+    ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-5,5);ctx.lineTo(-5,-5);ctx.closePath();
+    ctx.fillStyle='#a34b00';ctx.fill();ctx.restore();
+  }
+}
+function readStack(block){
+  const steps=[];
+  for(let current=block;current;current=current.getNextBlock()){
+    steps.push({type:current.type,n:Number(current.getFieldValue('N')),
+      body:readStack(current.getInputTargetBlock('DO')),other:readStack(current.getInputTargetBlock('ELSE'))});
+  }
+  return steps;
+}
+function describe(steps){
+  return steps.map(({type,n,body,other})=>{
+    if(type==='repeat') return 'Repeat '+n+' times ('+describe(body)+')';
+    if(type==='beam') return names.beam+' ('+describe(body)+'); else ('+describe(other)+')';
+    if(type==='forward') return names[type]+' '+n+' grid steps';
+    if(type==='left'||type==='right') return names[type]+' '+n+'°';
+    return names[type];
+  }).join(' → ');
+}
+function load(selected){
+  generation++;
+  puzzle=selected;
+  puzzle.tools=['forward','left','right',...(level?['repeat','penUp','penDown']:[]),...(puzzle.needs==='beam'?['beam']:[])];
+  get('levels').replaceChildren(...labels.map((label,i)=>button(label,i===level,()=>{level=i;load(puzzles.find(p=>p.level===i));})));
+  get('puzzles').replaceChildren(...puzzles.filter(p=>p.level===level).map(p=>button(p.name,p===puzzle,()=>load(p))));
+  get('title').textContent=puzzle.name;
+  get('task').textContent=puzzle.task;
+  get('why').textContent=puzzle.hint;
+  get('answer').textContent=describe(puzzle.answer);
+  get('feedback').textContent='Press Run blocks to compare your drawing with the target.';
+  get('explanation').open=get('solution').open=false;
+  paint('target',simulate(puzzle,puzzle.answer,true).lines.values());
+  paint('drawing',[],{point:puzzle.start,heading:0});
+  if(typeof Blockly==='undefined'){
+    get('feedback').textContent='Blockly could not load. Check your internet connection and refresh.';
+    return;
+  }
+  workspace?.dispose();
+  workspace=Blockly.inject('workspace',{toolbox:toolbox(),trashcan:true,zoom:{controls:true,startScale:.85,wheel:true},move:{scrollbars:true,drag:true}});
+  if(puzzle.starter) Blockly.serialization.workspaces.load({blocks:{languageVersion:0,blocks:[{...blockState(puzzle.starter),x:195,y:22}]}},workspace);
+  get('run').disabled=get('reset').disabled=false;
+}
+get('reset').onclick=()=>load(puzzle);
+get('run').onclick=async()=>{
+  const stacks=workspace.getTopBlocks(true);
+  if(stacks.length!==1){get('feedback').textContent='Connect your blocks into one stack. Drag any extra blocks to Trash.';return;}
+  const program=readStack(stacks[0]), current=generation, p=puzzle;
+  get('run').disabled=true;
+  for(const east of p.needs==='beam'?[true,false]:[true]){
+    const prefix=p.needs==='beam'?(east?'Boat east. ':'Boat west. '):'';
+    const target=simulate(p,p.answer,east).lines, result=simulate(p,program,east);
+    paint('target',target.values());
+    get('feedback').textContent=prefix+'Drawing…';
+    const shown=new Map();
+    for(const frame of result.frames){
+      if(current!==generation) return;
+      if(frame.line) shown.set(key(...frame.line),frame.line);
+      paint('drawing',shown.values(),frame);
+      await new Promise(resolve=>setTimeout(resolve,45));
+    }
+    if(current!==generation) return;
+    const missing=[...target].filter(([k])=>!result.lines.has(k)).map(([,line])=>line);
+    const extra=[...result.lines].filter(([k])=>!target.has(k)).map(([,line])=>line);
+    paint('drawing',result.lines.values(),{point:result.point,heading:result.heading},extra,missing);
+    const issue=result.error || (missing.length||extra.length?'Dashed green shows missing lines. Solid red shows extra lines.': '') ||
+      (p.needs&&!result.used.has(p.needs)?'Your picture matches. Now use the block structure requested in the instructions.':'');
+    if(issue){get('feedback').textContent=prefix+issue;get('run').disabled=false;return;}
+    if(p.needs==='beam'){
+      get('feedback').textContent=prefix+'Drawing matches.';
+      await new Promise(resolve=>setTimeout(resolve,650));
+      if(current!==generation) return;
+    }
+  }
+  get('feedback').textContent=p.needs==='beam'?'Correct! Both lighthouse drawings match.':'Correct! Your drawing matches.';
+  get('run').disabled=false;
+};
+if(typeof Blockly!=='undefined'){
+  const snap={previousStatement:null,nextStatement:null};
+  const number=(value,min,max,precision)=>({type:'field_number',name:'N',value,min,max,precision});
+  const slot=name=>({type:'input_statement',name});
+  Blockly.defineBlocksWithJsonArray([
+    {type:'forward',message0:'Move forward %1 steps',args0:[number(3,1,20,1)],colour:215,...snap},
+    ...['left','right'].map(type=>({type,message0:names[type]+' %1 degrees',args0:[number(90,0,315,45)],colour:215,...snap})),
+    ...['penUp','penDown'].map(type=>({type,message0:names[type],colour:275,...snap})),
+    {type:'repeat',message0:'Repeat %1 times %2',args0:[number(3,1,12,1),slot('DO')],colour:32,...snap},
+    {type:'beam',message0:'If boat is east %1 else %2',args0:[slot('DO'),slot('ELSE')],colour:155,...snap}
+  ]);
+}
+load(puzzles[0]);
+</script>
+</html>
