@@ -25,8 +25,27 @@ button:disabled{opacity:.6;cursor:default}
 details{margin-top:12px}
 summary{cursor:pointer;font-weight:650}
 @media(max-width:690px){main{padding:12px}.play{grid-template-columns:1fr}.panel{padding:12px}}
+
+/* Learning Hub: allow browser zoom and scrolling; Blockly handles block gestures inside its workspace. */
+.hub-home{display:inline-flex;align-items:center;min-height:44px;padding:10px 16px;margin:0 0 12px;border:2px solid #4135a1;border-radius:10px;background:#4135a1;color:#fff;text-decoration:none;font-weight:700}
+.hub-home:hover{background:#32267c}.hub-home:focus-visible,button:focus-visible{outline:3px solid #f4a51c;outline-offset:3px}
+.hub-gesture-help{font-size:14px;color:#495170;margin:8px 0 12px;line-height:1.45}
+#workspace{width:100%;max-width:100%;min-width:0;position:relative}
+/* Ignore an un-sized Blockly flyout scrollbar; real, measured scrollbars still work. */
+.blocklyFlyoutScrollbar:not([width]),.blocklyFlyoutScrollbar:not([height]){pointer-events:none}
+
+.panel,.play,.play>div,.editor{min-width:0;max-width:100%}
+nav button,.actions button{min-height:44px}
+@media(max-width:690px){
+  main{padding:10px}
+  .play{grid-template-columns:minmax(0,1fr)}
+  .panel{padding:10px}
+  #workspace{height:clamp(400px,72vh,560px);height:clamp(400px,72svh,560px)}
+}
+
 </style>
 <main>
+<a class="hub-home" href="https://ms-san2027.github.io/">🏠 Home</a>
 <h1>Blockly Practice Quest</h1>
 <p>Choose a level, try a puzzle and run your blocks. You can try again as often as you like.</p>
 <nav id="levels" aria-label="Choose a level"></nav>
@@ -34,6 +53,7 @@ summary{cursor:pointer;font-weight:650}
 <section class="panel">
 <h2 id="title"></h2>
 <p id="task"></p>
+<p class="hub-gesture-help">Drag blocks with a mouse or one finger. To make blocks larger or smaller, pinch inside the workspace or use its + and − controls. Pinch outside the workspace to zoom the page.</p>
 <div class="play">
 <div>
 <div id="board" role="img"></div>
@@ -109,6 +129,24 @@ const puzzles = [
 const labels = ['Grades 3–4','Grades 5–6','Grades 7–8 stretch'];
 const captions = {pick:'Pick up parcel',until:'Repeat until at flag',bridge:'If bridge is open'};
 let workspace, puzzle, level = 0, generation = 0;
+// The workspace is rebuilt on puzzle changes; observe the container only once.
+// A narrow screen uses a horizontal block tray to leave room for the program.
+const narrowWorkspace = () => get('workspace').clientWidth < 520;
+let hubResizePending = false;
+function resizeLearningWorkspace() {
+  if (hubResizePending) return;
+  hubResizePending = true;
+  requestAnimationFrame(() => {
+    hubResizePending = false;
+    if (workspace) Blockly.svgResize(workspace);
+  });
+}
+window.addEventListener('resize', resizeLearningWorkspace);
+if ('ResizeObserver' in window) {
+  const hubResizeObserver = new ResizeObserver(resizeLearningWorkspace);
+  hubResizeObserver.observe(get('workspace'));
+}
+
 const same = (a,b) => Boolean(a && b && a[0] === b[0] && a[1] === b[1]);
 
 // Build custom Blockly blocks. Repeat and decision blocks contain more blocks.
@@ -240,11 +278,18 @@ function load(selected) {
     return;
   }
   workspace?.dispose();
-  workspace = Blockly.inject('workspace',{toolbox:toolbox(),trashcan:true});
+  workspace = Blockly.inject('workspace',{
+    toolbox:toolbox(), trashcan:true,
+    media:'https://cdn.jsdelivr.net/npm/blockly@12.3.1/media/',
+    horizontalLayout:narrowWorkspace(), toolboxPosition:'start',
+    zoom:{controls:true,startScale:.9,minScale:.45,maxScale:2.5,pinch:true,wheel:false},
+    move:{scrollbars:true,drag:true}
+  });
   if (puzzle.starter) Blockly.serialization.workspaces.load({blocks:{
     languageVersion:0,blocks:[{...blockState(puzzle.starter),x:25,y:25}]
   }},workspace);
   get('run').disabled = get('reset').disabled = false;
+  resizeLearningWorkspace();
 }
 function selectLevel(next) {
   level = next;
