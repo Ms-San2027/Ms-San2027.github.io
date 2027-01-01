@@ -1,223 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes"><title>Computer Detectives!</title><style>*{box-sizing:border-box}body{margin:0;background:#eef9f0;color:#203b56;font-family:Arial,sans-serif;text-align:center}main{max-width:1000px;margin:auto;padding:20px}h1{font-size:clamp(25px,4vw,44px);margin:8px}#prompt{font-size:clamp(24px,4vw,38px);margin:16px}#grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;max-width:780px;margin:auto}button{font:inherit;cursor:pointer;border:3px solid #a7c8dd;border-radius:22px;background:white;color:#203b56;padding:12px;touch-action:manipulation}button:focus-visible{outline:5px solid #8056c7}button:hover{border-color:#427eb0;background:#f5fbff}.tile svg{width:100%;height:clamp(90px,21vh,180px);display:block}.tile.good{background:#d5f5d9;border-color:#27864a}.tile.bad{background:#fff0dc;border-color:#dba04a}#feedback{font-size:25px;min-height:36px;margin:12px}#progress{font-size:22px;letter-spacing:5px;color:#a36a00}#next,#start{background:#26734d;color:white;border:0;font-size:26px;padding:15px 35px}#sound{font-size:19px;padding:8px 18px}#finish{font-size:30px}button[hidden],section[hidden]{display:none}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Fun educational games and coding challenges for kindergarten and primary school children.">
-    <title>Ms. San's Learning Hub</title>
+/* Learning Hub responsive and input accessibility standard.
+   Pinch zoom and scrolling remain browser-controlled. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+main{width:100%;padding:clamp(12px,3vw,20px)}
+#hub-nav{display:flex;justify-content:flex-start;align-items:center;max-width:780px;margin:0 auto 6px}
+#hub-home{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 15px;border:3px solid #a7c8dd;border-radius:16px;background:white;color:#203b56;font-size:18px;font-weight:bold;text-decoration:none;touch-action:manipulation}
+#hub-home:hover{border-color:#427eb0;background:#f5fbff}
+#hub-home:focus-visible{outline:5px solid #8056c7}
+#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2vw,16px);width:100%}
+button{min-height:44px;touch-action:manipulation}
+.tile{min-width:0;padding:clamp(6px,1.5vw,12px)}
+.tile svg{height:clamp(76px,21vh,180px);max-width:100%;pointer-events:none}
+#progress{font-size:clamp(16px,5vw,22px);letter-spacing:clamp(1px,0.7vw,5px);overflow-wrap:anywhere}
+#prompt,#feedback{overflow-wrap:break-word}
+#next,#start{max-width:100%;padding:12px clamp(16px,5vw,35px)}
+@media (max-width:480px){
+  h1{margin:8px 0}
+  #prompt{margin:12px 0}
+  #feedback{font-size:21px;margin:8px 0}
+}
+@media (orientation:landscape) and (max-height:500px){
+  main{padding:8px 12px}
+  #hub-nav{margin-bottom:3px}
+  h1{font-size:clamp(24px,4vw,36px);margin:3px 0}
+  #prompt{font-size:clamp(22px,3vw,30px);margin:8px 0}
+  .tile svg{height:clamp(60px,19vh,120px)}
+  #grid{gap:8px}
+  #feedback{font-size:20px;min-height:28px;margin:6px 0}
+}
+</style></head><body><main><nav id="hub-nav" aria-label="Learning Hub navigation"><a id="hub-home" href="https://ms-san2027.github.io/" aria-label="Home – Ms. San’s Learning Hub"><span aria-hidden="true">🏠</span> Home</a></nav><h1>Computer Detectives!</h1><div id="progress" aria-label="Progress"></div><section id="intro"><p style="font-size:28px">Can you solve the computer clues?</p><p style="font-size:20px">Point to the picture. Click once or tap the picture.</p><button id="start">▶ Play</button></section><section id="game" hidden><div id="prompt" aria-live="polite"></div><button id="sound">🔊 Hear again</button><p></p><div id="grid"></div><div id="feedback" aria-live="polite"></div><button id="next" hidden>Next ➜</button></section><section id="finish" hidden><p style="font-size:65px">🏆</p><h2>Well done!</h2><p>You solved all the computer clues!</p><button id="again">Play again</button></section></main><script>
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+// Native button clicks already support mouse, touch and keyboard.
+// Keep pinch gestures available; do not count a pinch as an answer.
+let cancelTouchClick = false;
+document.addEventListener('touchstart', function(event) {
+  if (event.touches.length === 1) cancelTouchClick = false;
+  else if (event.touches.length > 1) cancelTouchClick = true;
+}, {passive:true});
+document.addEventListener('touchcancel', function() {
+  cancelTouchClick = true;
+}, {passive:true});
+document.addEventListener('pointerdown', function(event) {
+  if (event.pointerType !== 'touch') cancelTouchClick = false;
+}, {passive:true});
+document.addEventListener('click', function(event) {
+  // detail=0 denotes a keyboard or other non-pointer activation.
+  if (cancelTouchClick && event.detail !== 0) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);
 
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f5f0ff;
-            color: #38265c;
-            text-align: center;
-        }
-
-        header {
-            background: linear-gradient(135deg, #7952b3, #a78bda);
-            color: white;
-            padding: 35px 20px;
-        }
-
-        h1 {
-            margin: 0;
-            font-size: 2.4rem;
-        }
-
-        main {
-            max-width: 1100px;
-            margin: auto;
-            padding: 25px;
-        }
-
-        h2 {
-            margin-top: 30px;
-            color: #6943a5;
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-            gap: 20px;
-        }
-
-        .card {
-            background: white;
-            border-radius: 18px;
-            padding: 24px 15px;
-            box-shadow: 0 4px 12px #49306a18;
-            border-top: 6px solid #a78bda;
-        }
-
-        .emoji {
-            font-size: 42px;
-        }
-
-        .card h3 {
-            margin: 12px 0;
-        }
-
-        .card p {
-            color: #665875;
-            line-height: 1.5;
-        }
-
-        .play {
-            display: inline-block;
-            background: #7952b3;
-            color: white;
-            padding: 12px 22px;
-            border-radius: 10px;
-            text-decoration: none;
-            font-weight: bold;
-        }
-
-        .play:hover {
-            background: #59358e;
-        }
-
-        .soon {
-            display: inline-block;
-            background: #eee8f5;
-            color: #766685;
-            padding: 12px 20px;
-            border-radius: 10px;
-        }
-
-        .coding {
-            border-top-color: #54ad9b;
-        }
-
-        .coding .play {
-            background: #287f70;
-        }
-
-        .coding .play:hover {
-            background: #20665a;
-        }
-
-        footer {
-            background: #e8def7;
-            padding: 22px;
-            margin-top: 35px;
-        }
-    </style>
-</head>
-
-<body>
-
-<header>
-    <h1>🌟 Ms. San's Learning Hub 🌟</h1>
-    <p>Learn, Play, Explore!</p>
-</header>
-
-<main>
-
-    <h2>🎮 Learning Games by Grade</h2>
-    <p>Choose your grade and start learning!</p>
-
-    <div class="grid">
-
-        <div class="card">
-            <div class="emoji">🖱️</div>
-            <h3>Kindergarten 1</h3>
-            <p>My Computer Adventure</p>
-            <a class="play" href="K1_My_Computer_Adventure.html">Play Game</a>
-        </div>
-
-        <div class="card">
-            <div class="emoji">🔍</div>
-            <h3>Kindergarten 2</h3>
-            <p>Computer Detectives</p>
-            <a class="play" href="K2_Computer_Detectives.html">Play Game</a>
-        </div>
-
-        <div class="card">
-            <div class="emoji">🌱</div>
-            <h3>Grade 1</h3>
-            <span class="soon">Coming Soon</span>
-        </div>
-
-        <div class="card">
-            <div class="emoji">🦋</div>
-            <h3>Grade 2</h3>
-            <span class="soon">Coming Soon</span>
-        </div>
-
-        <div class="card">
-            <div class="emoji">☀️</div>
-            <h3>Grade 3</h3>
-            <span class="soon">Coming Soon</span>
-        </div>
-
-        <div class="card">
-            <div class="emoji">🚀</div>
-            <h3>Grade 4</h3>
-            <span class="soon">Coming Soon</span>
-        </div>
-
-        <div class="card">
-            <div class="emoji">💡</div>
-            <h3>Grade 5</h3>
-            <span class="soon">Coming Soon</span>
-        </div>
-
-        <div class="card">
-            <div class="emoji">🏆</div>
-            <h3>Grade 6</h3>
-            <span class="soon">Coming Soon</span>
-        </div>
-
-    </div>
-
-    <h2>🧩 Blockly Coding Zone</h2>
-    <p>Think, solve puzzles and become a confident coder!</p>
-
-    <div class="grid">
-
-        <div class="card coding">
-            <div class="emoji">🤖</div>
-            <h3>Blockly Starter</h3>
-            <p>Learn how to move a robot using coding blocks.</p>
-            <a class="play" href="Blocky_1.html">Start Coding</a>
-        </div>
-
-        <div class="card coding">
-            <div class="emoji">⭐</div>
-            <h3>Blockly Quest — Set 1</h3>
-            <p>Explore robot coding puzzles and challenges.</p>
-            <a class="play" href="Blockly_Practice_Quest_Set_1.html">Play Set 1</a>
-        </div>
-
-        <div class="card coding">
-            <div class="emoji">📦</div>
-            <h3>Blockly Quest — Set 2</h3>
-            <p>Navigate obstacles and solve coding challenges.</p>
-            <a class="play" href="Blockly_Practice_Quest_Set_2.html">Play Set 2</a>
-        </div>
-
-        <div class="card coding">
-            <div class="emoji">🎨</div>
-            <h3>Blockly Quest — Set 3</h3>
-            <p>Create drawings using coding blocks.</p>
-            <a class="play" href="Blockly_Practice_Quest_Set_3.html">Play Set 3</a>
-        </div>
-
-    </div>
-
-</main>
-
-<footer>
-    Created by Ms. San | 2027
-    <p>Keep learning, keep exploring! 💜</p>
-</footer>
-
-</body>
-</html>
+const parts={monitor:['monitor','<rect x="25" y="15" width="150" height="100" rx="8" fill="#344b60"/><rect x="34" y="24" width="132" height="78" rx="3" fill="#85d7ef"/><path d="M90 115h20v25h32v9H58v-9h32z" fill="#52677c"/><circle cx="100" cy="108" r="3" fill="#b4f5bd"/>'],keyboard:['keyboard','<rect x="8" y="40" width="184" height="83" rx="10" fill="#65768b"/>'+Array.from({length:4},(_,r)=>Array.from({length:10},(_,c)=>`<rect x="${16+c*17}" y="${48+r*16}" width="13" height="12" rx="2" fill="#f5f7fa"/>`).join('')).join('')+'<rect x="57" y="112" width="86" height="7" rx="2" fill="#dce8ee"/>'],mouse:['mouse','<path d="M100 23V8Q100 0 120 0" stroke="#43576a" stroke-width="4" fill="none"/><rect x="62" y="23" width="76" height="122" rx="38" fill="#b8c7d5" stroke="#43576a" stroke-width="4"/><path d="M63 67h74M100 24v43" stroke="#43576a" stroke-width="3"/><rect x="94" y="35" width="12" height="22" rx="6" fill="#536b81"/>'],system:['system unit','<rect x="60" y="8" width="80" height="142" rx="8" fill="#45586d"/><rect x="70" y="20" width="60" height="25" rx="3" fill="#26394b"/><rect x="76" y="53" width="48" height="5" fill="#9fb3c5"/><circle cx="100" cy="78" r="9" fill="#8ce2a4"/><path d="M77 105h46M77 114h46M77 123h46M77 132h46" stroke="#9fb3c5" stroke-width="3"/>'],desktop:['desktop computer','<rect x="8" y="22" width="119" height="84" rx="6" fill="#344b60"/><rect x="15" y="29" width="105" height="65" fill="#85d7ef"/><path d="M59 106h17v18h27v6H32v-6h27z" fill="#52677c"/><rect x="138" y="14" width="49" height="116" rx="5" fill="#45586d"/><rect x="145" y="23" width="35" height="13" fill="#26394b"/><circle cx="163" cy="51" r="5" fill="#8ce2a4"/><rect x="12" y="137" width="112" height="13" rx="3" fill="#65768b"/><ellipse cx="143" cy="144" rx="9" ry="6" fill="#65768b"/>'],laptop:['laptop','<rect x="31" y="13" width="138" height="98" rx="7" fill="#344b60"/><rect x="39" y="21" width="122" height="81" fill="#a1dbf4"/><path d="M31 111h138l25 33H6z" fill="#9baebd"/><path d="M43 116h114l10 15H33z" fill="#53677b"/><rect x="84" y="134" width="32" height="7" rx="2" fill="#dce8ee"/>'],tablet:['tablet','<rect x="48" y="5" width="104" height="150" rx="12" fill="#344b60"/><rect x="56" y="17" width="88" height="122" rx="3" fill="#a9dcf1"/><circle cx="100" cy="146" r="4" fill="#fff"/><circle cx="80" cy="43" r="10" fill="#efae57"/><rect x="107" y="33" width="20" height="20" rx="5" fill="#79b99a"/>'],printer:['printer','<rect x="56" y="8" width="88" height="60" fill="#fff" stroke="#9baebd" stroke-width="2"/><rect x="22" y="52" width="156" height="69" rx="10" fill="#64788c"/><rect x="42" y="88" width="116" height="20" rx="3" fill="#26394b"/><path d="M56 99h88v53H56z" fill="#fff" stroke="#9baebd"/><path d="M68 113h64M68 125h64M68 137h44" stroke="#8195a8" stroke-width="3"/><circle cx="157" cy="67" r="5" fill="#8ce2a4"/>'],speakers:['speakers','<rect x="30" y="13" width="62" height="135" rx="9" fill="#344b60"/><rect x="108" y="13" width="62" height="135" rx="9" fill="#344b60"/>'+[61,139].map(x=>`<circle cx="${x}" cy="45" r="15" fill="#9baebd"/><circle cx="${x}" cy="105" r="23" fill="#9baebd"/><circle cx="${x}" cy="105" r="12" fill="#53677b"/>`).join('')],projector:['projector','<path d="M145 63L195 22v116l-50-38z" fill="#ffe6a0"/><rect x="8" y="52" width="153" height="65" rx="12" fill="#64788c"/><circle cx="130" cy="84" r="24" fill="#26394b"/><circle cx="130" cy="84" r="16" fill="#a1dbf4"/><path d="M22 67h50M22 76h50M22 85h50" stroke="#c4d1db" stroke-width="3"/><rect x="30" y="117" width="20" height="8" fill="#344b60"/><rect x="110" y="117" width="20" height="8" fill="#344b60"/>']};const qs=[['desktop','Find the desktop computer.'],['laptop','Find the laptop.'],['tablet','Find the tablet.'],['monitor','Find the monitor.'],['system','Find the system unit.'],['mouse','Which device helps you point and click?'],['keyboard','Which device helps you type?'],['printer','Which device prints on paper?'],['speakers','Which devices help us hear sound?'],['projector','Which device shows a large picture on a wall or screen?'],['laptop','Which computer folds shut and has a built-in keyboard?'],['tablet','Which computer has a touchscreen and no built-in physical keyboard?']];let i=0,locked=false;const $=id=>document.getElementById(id);function say(t){if('speechSynthesis'in window){speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.85;speechSynthesis.speak(u)}}function shuffle(a){for(let j=a.length-1;j>0;j--){let k=Math.floor(Math.random()*(j+1));[a[j],a[k]]=[a[k],a[j]]}return a}function show(){locked=false;$('next').hidden=true;$('feedback').textContent='';$('prompt').textContent=qs[i][1];$('progress').textContent='★'.repeat(i)+'☆'.repeat(qs.length-i);$('grid').replaceChildren();[qs[i][0],...shuffle(Object.keys(parts).filter(k=>k!==qs[i][0])).slice(0,3)].sort(()=>Math.random()-.5).forEach(k=>{let b=document.createElement('button');b.className='tile';b.setAttribute('aria-label',parts[k][0]);b.innerHTML=`<svg viewBox="0 0 200 160" aria-hidden="true">${parts[k][1]}</svg>`;b.onclick=()=>{if(locked)return;if(k===qs[i][0]){locked=true;b.classList.add('good');$('feedback').textContent='⭐ Well done!';$('next').hidden=false;say('Well done! '+parts[k][0]);}else{b.classList.add('bad');$('feedback').textContent='Try again!';say('Try again.');setTimeout(()=>b.classList.remove('bad'),500)}};$('grid').append(b)});say(qs[i][1])}function start(){i=0;$('intro').hidden=true;$('finish').hidden=true;$('game').hidden=false;show()}$('start').onclick=start;$('again').onclick=start;$('sound').onclick=()=>say(qs[i][1]);$('next').onclick=()=>{i++;if(i===qs.length){$('game').hidden=true;$('finish').hidden=false;$('progress').textContent='★'.repeat(i);say('Fantastic! You solved all the computer clues!')}else show()};</script></body></html>
