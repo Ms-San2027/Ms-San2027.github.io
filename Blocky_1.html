@@ -18,16 +18,33 @@
       height: 420px;
       border: 1px solid #777;
     }
+  
+/* Learning Hub: allow browser zoom and scrolling; Blockly handles block gestures inside its workspace. */
+.hub-home{display:inline-flex;align-items:center;min-height:44px;padding:10px 16px;margin:0 0 12px;border:2px solid #4135a1;border-radius:10px;background:#4135a1;color:#fff;text-decoration:none;font-weight:700}
+.hub-home:hover{background:#32267c}.hub-home:focus-visible,button:focus-visible{outline:3px solid #f4a51c;outline-offset:3px}
+.hub-gesture-help{font-size:14px;color:#495170;margin:8px 0 12px;line-height:1.45}
+#workspace{width:100%;max-width:100%;min-width:0;position:relative}
+/* Ignore an un-sized Blockly flyout scrollbar; real, measured scrollbars still work. */
+.blocklyFlyoutScrollbar:not([width]),.blocklyFlyoutScrollbar:not([height]){pointer-events:none}
+
+*{box-sizing:border-box}
+body{margin:clamp(12px,3vw,24px);max-width:1200px;margin-inline:auto;padding-inline:clamp(12px,3vw,24px)}
+#track{font-size:clamp(21px,5vw,28px);white-space:nowrap}
+button{min-height:44px;min-width:70px;font:inherit;cursor:pointer}
+#workspace{height:clamp(380px,65vh,560px);height:clamp(380px,65svh,560px)}
+
   </style>
 </head>
 <body>
+  <a class="hub-home" href="https://ms-san2027.github.io/">🏠 Home</a>
   <h1>Blockly Robot</h1>
   <p id="instructions">Drag a Move right block into the workspace.</p>
 
   <!-- Show the Run button and place the robot on the first square. -->
   <button id="run" type="button" disabled>Run</button>
   <p id="track">🤖⬜⬜⬜⬜⬜</p>
-  <div id="workspace"></div>
+  <p class="hub-gesture-help">Drag blocks with a mouse or one finger. To make blocks larger or smaller, pinch inside the workspace or use its + and − controls. Pinch outside the workspace to zoom the page.</p>
+  <div id="workspace" aria-label="Blockly workspace"></div>
 
   <!-- Load Blockly before creating the blocks and workspace. -->
   <script src="https://cdn.jsdelivr.net/npm/blockly@12.3.1/blockly.min.js"></script>
@@ -54,8 +71,29 @@
           kind: 'flyoutToolbox',
           contents: [{ kind: 'block', type: 'robot_move_forward' }]
         },
-        trashcan: true
+        trashcan: true,
+        media: 'https://cdn.jsdelivr.net/npm/blockly@12.3.1/media/',
+        horizontalLayout: document.getElementById('workspace').clientWidth < 520,
+        toolboxPosition: 'start',
+        zoom: {controls: true, startScale: .9, minScale: .45, maxScale: 2.5, pinch: true, wheel: false},
+        move: {scrollbars: true, drag: true}
       });
+      // Keep Blockly's SVG in sync with the responsive editor without resetting the blocks.
+      let hubResizePending = false;
+      function resizeLearningWorkspace() {
+        if (hubResizePending) return;
+        hubResizePending = true;
+        requestAnimationFrame(() => {
+          hubResizePending = false;
+          Blockly.svgResize(workspace);
+        });
+      }
+      window.addEventListener('resize', resizeLearningWorkspace);
+      if ('ResizeObserver' in window) {
+        const hubResizeObserver = new ResizeObserver(resizeLearningWorkspace);
+        hubResizeObserver.observe(document.getElementById('workspace'));
+      }
+      resizeLearningWorkspace();
 
       const runButton = document.getElementById('run');
       const track = document.getElementById('track');
