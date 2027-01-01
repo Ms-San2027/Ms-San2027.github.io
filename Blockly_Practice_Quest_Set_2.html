@@ -2,163 +2,155 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blockly Practice Quest · Set 2</title>
-<!-- CSS controls how the practice page looks. -->
+<title>Blockly Practice Quest</title>
 <style>
-/* Page spacing keeps the game centred on wide screens. */
 *{box-sizing:border-box}
 body{margin:0;background:#f5f6fc;color:#1d2440;font:16px system-ui,sans-serif}
 main{max-width:1200px;margin:auto;padding:24px}
 h1,h2{margin:0 0 12px}
-/* Grade, puzzle and action buttons wrap when space runs out. */
 nav,.actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
 button{font:inherit;font-weight:650;cursor:pointer;border:2px solid #c4c9df;border-radius:9px;padding:9px 14px;background:white;color:#252964}
 button[aria-pressed="true"],#run{background:#4135a1;color:white;border-color:#4135a1}
 button:disabled{opacity:.6;cursor:default}
-/* The play area puts the robot board beside the Blockly workspace. */
 .panel{background:white;border:1px solid #d8dbee;border-radius:14px;padding:20px}
 .play{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2fr);gap:16px}
-/* The board has five equal columns. Visited squares change colour. */
 #board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;max-width:340px}
-.cell{background:#edf0ff;border-radius:6px;aspect-ratio:1;display:grid;place-items:center;font-size:clamp(16px,4vw,26px)}
-.visited{background:#d9f2eb}
-.cell.blocked-puddle,.cell.at-flag{position:relative}
+.cell.blocked-puddle{position:relative}
 .cell.blocked-puddle::before{content:"";position:absolute;inset:18%;border:3px solid #b42318;border-radius:50%;background:linear-gradient(45deg,transparent calc(50% - 1.5px),#b42318 calc(50% - 1.5px),#b42318 calc(50% + 1.5px),transparent calc(50% + 1.5px));pointer-events:none}
 .blocked-puddle .water-drop{position:relative;font-size:.8em}
-.flag-marker{position:absolute;right:5%;bottom:3%;font-size:.55em;line-height:1}
-/* Give the blocks a fixed area and style the feedback underneath. */
+.cell{background:#edf0ff;border-radius:6px;aspect-ratio:1;display:grid;place-items:center;font-size:clamp(16px,4vw,26px)}
+.visited{background:#d9f2eb}
 #workspace{height:380px;border:1px solid #c4c9df;overflow:hidden}
 #feedback{padding:12px;background:#eef1ff;border-radius:8px}
 details{margin-top:12px}
 summary{cursor:pointer;font-weight:650}
-/* On smaller screens, stack the board and the workspace vertically. */
 @media(max-width:690px){main{padding:12px}.play{grid-template-columns:1fr}.panel{padding:12px}}
+
+/* Learning Hub: allow browser zoom and scrolling; Blockly handles block gestures inside its workspace. */
+.hub-home{display:inline-flex;align-items:center;min-height:44px;padding:10px 16px;margin:0 0 12px;border:2px solid #4135a1;border-radius:10px;background:#4135a1;color:#fff;text-decoration:none;font-weight:700}
+.hub-home:hover{background:#32267c}.hub-home:focus-visible,button:focus-visible{outline:3px solid #f4a51c;outline-offset:3px}
+.hub-gesture-help{font-size:14px;color:#495170;margin:8px 0 12px;line-height:1.45}
+#workspace{width:100%;max-width:100%;min-width:0;position:relative}
+/* Ignore an un-sized Blockly flyout scrollbar; real, measured scrollbars still work. */
+.blocklyFlyoutScrollbar:not([width]),.blocklyFlyoutScrollbar:not([height]){pointer-events:none}
+
+.panel,.play,.play>div,.editor{min-width:0;max-width:100%}
+nav button,.actions button{min-height:44px}
+@media(max-width:690px){
+  main{padding:10px}
+  .play{grid-template-columns:minmax(0,1fr)}
+  .panel{padding:10px}
+  #workspace{height:clamp(400px,72vh,560px);height:clamp(400px,72svh,560px)}
+}
+
 </style>
 <main>
-<h1>Blockly Practice Quest · Set 2</h1>
+<a class="hub-home" href="https://ms-san2027.github.io/">🏠 Home</a>
+<h1>Blockly Practice Quest</h1>
 <p>Choose a level, try a puzzle and run your blocks. You can try again as often as you like.</p>
-<!-- JavaScript fills these two menus with grade and puzzle buttons. -->
 <nav id="levels" aria-label="Choose a level"></nav>
 <nav id="puzzles" aria-label="Choose a puzzle"></nav>
 <section class="panel">
-<!-- The selected puzzle supplies the heading and instructions. -->
 <h2 id="title"></h2>
 <p id="task"></p>
+<p class="hub-gesture-help">Drag blocks with a mouse or one finger. To make blocks larger or smaller, pinch inside the workspace or use its + and − controls. Pinch outside the workspace to zoom the page.</p>
 <div class="play">
 <div>
-<!-- JavaScript draws the robot board here. Run and Reset start disabled until Blockly is ready. -->
 <div id="board" role="img"></div>
-<p>🤖 Robot · ⭐ Flag · 💧 Puddle (no entry) · 📦 Parcel</p>
+<p>🤖 Robot · ⭐ Flag · 💧 Puddle · 📦 Parcel</p>
 <div class="actions"><button id="run" disabled>Run blocks</button><button id="reset" disabled>Reset puzzle</button></div>
 </div>
-<!-- Blockly puts the draggable toolbox and the block-building area here. -->
 <div id="workspace" aria-label="Blockly workspace"></div>
 </div>
-<!-- This area shows the result and holds the explanations pupils can open. -->
 <p id="feedback" role="status">Press Run blocks to check your program.</p>
 <details id="explanation"><summary>How the blocks should work</summary><p id="why"></p></details>
 <details id="solution"><summary>Show one solution</summary><p id="answer"></p></details>
 </section>
 </main>
-<!-- Load Blockly before the JavaScript below sets up the game. -->
 <script src="https://cdn.jsdelivr.net/npm/blockly@12.3.1/blockly.min.js"></script>
 <script>
 'use strict';
-// Find an HTML element by its id, for example get("run") finds the Run button.
 const get = id => document.getElementById(id);
-// Each move lists the change in column, the change in row, and the text on the block.
 const directions = {
   right: [1,0,'Move right'], left: [-1,0,'Move left'],
   up: [0,-1,'Move up'], down: [0,1,'Move down']
 };
-// These shortcuts describe a list of moves or a loop in the puzzle data.
 const route = (...steps) => steps.map(type => ({type}));
 const loop = (times,...steps) => ({type:'repeat',times,body:route(...steps)});
 const until = (...steps) => ({type:'until',body:route(...steps)});
 
 // Coordinates start at zero. x goes right and y goes down.
 // Each puzzle describes the board, the available blocks and one worked answer.
-// tools lists the blocks pupils can use. starter preloads a stack for them to fix.
-// needs names a required kind of block. limit caps the number of moves.
-// alternate gives another starting square. bridge adds an open-bridge test.
-// why and answer are the explanation and worked example shown below the puzzle.
 const puzzles = [
-{level:0,name:'Lunchbox Lane',start:[0,2],goal:[3,2],tools:['right'],
- task:'Point to the square where three Move right blocks will stop. Build the stack and run it.',
- why:'Each block moves one square. Count the moves after the starting square, which is where the robot already is.',
- answer:route('right','right','right')},
- {level:0,name:'Up to the Library',start:[1,3],goal:[3,1],water:[[2,3],[2,2]],tools:['up','right'],
- task:'Reach the flag. Start by going up to the flag’s row.',
- why:'Two Up blocks take the robot above both puddles. Two Right blocks then take it across to the flag.',
- answer:route('up','up','right','right')},
- {level:0,name:'Back to the Bookshelf',start:[4,1],goal:[1,1],tools:['left','right'],
- task:'One block sends the robot the wrong way. Replace it to finish at the flag.',
- starter:route('left','right','left'),
- why:'The middle block undoes the first move. Three Left blocks move three squares towards the flag.',
- answer:route('left','left','left')},
- {level:0,name:'Lost Pencil Box',start:[3,1],goal:[1,2],parcel:[1,1],tools:['left','down','pick'],
- task:'Put Pick up parcel where it belongs so the robot delivers the box to the flag.',
- starter:route('left','left','down','pick'),
- why:'After two Left blocks the robot is on the box. Pick it up there, then move Down to deliver it.',
- answer:route('left','left','pick','down')},
- {level:0,name:'Down the Lift',start:[2,0],goal:[2,3],tools:['down','repeat'],needs:'repeat',
- task:'Use Repeat to send the robot down three floors.',
- why:'One Down inside Repeat runs once for each repetition. Set the count to three.',
- answer:[loop(3,'down')]},
- {level:1,name:'Garden Zigzag',start:[0,0],goal:[3,3],water:[[0,1],[2,0],[1,2],[3,1],[2,3],[4,2]],tools:['down','right','repeat'],needs:'repeat',
- task:'Find the two-move pattern that gets through the puddles. Use Repeat.',
- why:'The only safe pair is Right then Down. Each pair puts the robot one row lower and one column farther right.',
- answer:[loop(3,'right','down')]},
- {level:1,name:'Two Long Sides',start:[0,0],goal:[4,3],tools:['right','down','repeat'],needs:'repeat',limit:7,
- task:'Use Repeat to travel four squares right and three squares down. Use seven moves or fewer.',
- why:'The distances differ, so you can give each direction its own loop count.',
- answer:[loop(4,'right'),loop(3,'down')]},
- {level:1,name:'Step Out of the Loop',start:[0,0],goal:[3,1],water:[[0,1],[1,1],[2,1],[4,0]],puddleHints:{down:'Check where your Move Down block is.',right:'Check how many times Move Right repeats.'},tools:['right','down','repeat'],needs:'repeat',
- task:'Move the Down block so it runs only once, after three moves right.',
- starter:[loop(3,'right','down')],
- why:'Blocks inside the loop run three times. Blocks snapped underneath run once after the loop finishes.',
- answer:[loop(3,'right'),...route('down')]},
- {level:1,name:'Across the Courtyard',start:[0,2],goal:[4,2],water:[[1,2],[2,2],[3,2],[2,1]],tools:['right','up','down'],limit:6,
- task:'Reach the flag in at most six moves. Compare going above and below the puddles before building.',
- why:'Going above needs two moves up and two back down. Going below needs just one down and one back up, leaving four moves to cross.',
- answer:route('down','right','right','right','right','up')},
- {level:1,name:'Courier Shortcut',start:[0,3],goal:[4,0],parcel:[2,1],tools:['right','up','pick','repeat'],limit:7,
- task:'Deliver the parcel in seven moves or fewer.',
- why:'Moving only Right and Up keeps the route to seven moves. Pause on the parcel square to pick it up.',
- answer:[loop(2,'right','up'),...route('pick','right','right','up')]},
- {level:2,name:'Already at the Flag',start:[4,0],alternate:[1,0],goal:[4,0],tools:['right','until'],needs:'until',
- task:'Use Repeat until at flag. Your program will be tested from the flag itself and from three squares away.',
- why:'The loop checks before moving. From the flag it moves zero times. From three squares away it moves three times.',
+ {level:0,name:'First Steps',start:[0,1],goal:[2,1],tools:['right'],
+ task:'Predict where two Move right blocks will take the robot. Build and run your prediction.',
+ why:'Each Move right block changes the column by one. Two connected blocks move the robot two squares.',
+ answer:route('right','right')},
+ {level:0,name:'Parcel Delivery',start:[0,2],goal:[2,2],parcel:[1,2],tools:['right','pick'],
+ task:'Rearrange the three blocks so the robot stops on the parcel, picks it up, and then reaches the flag.',
+ starter:route('right','right','pick'),
+ why:'Pick up works only while the robot is standing on the parcel. Put it between the two moves.',
+ answer:route('right','pick','right')},
+ {level:0,name:'One Wrong Turn',markBlockedPuddle:true,start:[0,2],goal:[2,1],water:[[1,2]],tools:['up','down','right'],
+ task:'One block in this stack points the wrong way. Replace it so the robot reaches the flag.',
+ starter:route('down','right','right'),
+ why:'The puddle blocks the direct route. Moving up first puts the robot on the same row as the flag.',
+ answer:route('up','right','right')},
+ {level:0,name:'Repeat It',start:[0,1],goal:[4,1],tools:['right','repeat'],needs:'repeat',
+ task:'Use Repeat to reach the flag. Can you do it with just one Move right block inside?',
+ why:'The movement inside Repeat runs once per repetition. Four repeats of a one-square move travel four squares.',
+ limit:4,answer:[loop(4,'right')]},
+ {level:1,name:'Around the Puddle',markBlockedPuddle:true,start:[0,1],goal:[4,1],water:[[2,1]],tools:['right','left','up','down'],
+ task:'Reach the flag in six moves or fewer. Can you find a second route that also works?',
+ why:'The puddle forces you off the middle row. One move out, four across and one move back reaches the flag in six moves.',
+ limit:6,answer:route('up','right','right','right','right','down')},
+ {level:1,name:'Staircase Route',start:[0,3],goal:[3,0],tools:['up','right','repeat'],needs:'repeat',
+ task:'Reach the flag in six moves using Repeat. Can you make the path alternate between right and up?',
+ why:'Every trip through the loop runs all the blocks inside it, in order. Three repetitions of right then up make three steps of the staircase.',
+ limit:6,answer:[loop(3,'right','up')]},
+ {level:1,name:'One Square Too Far',start:[0,1],goal:[3,1],tools:['right','repeat'],needs:'repeat',
+ task:'The program goes one square past the flag. Change the repeat count so it stops on the flag.',
+ starter:[loop(4,'right')],
+ why:'The flag is three squares from the starting point. The robot keeps following blocks until the program ends, even after passing the flag.',
+ answer:[loop(3,'right')]},
+ {level:1,name:'Parcel Detour',markBlockedPuddle:true,start:[0,2],goal:[4,2],parcel:[2,1],water:[[2,2]],tools:['right','left','up','down','pick','repeat'],
+ task:'Collect the parcel and deliver it to the flag in six moves or fewer.',
+ why:'The parcel is one row above the puddle. Take that upper row across, pick up on the parcel square, then return to the flag’s row.',
+ limit:6,answer:route('up','right','right','pick','right','right','down')},
+ {level:2,name:'Stop at the Flag',start:[0,1],goal:[4,1],tools:['right','until'],needs:'until',
+ task:'Use Repeat until at flag to move the robot to the flag.',
+ why:'Put one Move right block inside the loop. Before each move, the loop checks whether the robot is at the flag. When it gets there, the loop stops.',
  answer:[until('right')]},
- {level:2,name:'The Loop That Skips the Flag',start:[0,1],alternate:[1,1],goal:[3,1],tools:['right','until'],needs:'until',
- task:'Fix the loop so it stops correctly from either starting square.',
- starter:[until('right','right')],
- why:'The loop checks only between groups of moves. With two moves inside, the robot can pass the flag before the next check.',
- answer:[until('right')]},
- {level:2,name:'Same Finish, Two Routes',start:[0,2],goal:[4,2],water:[[1,2]],bridge:true,tools:['right','up','down','repeat','bridge'],needs:'bridge',
- task:'Use If bridge is open to handle both cases. Which moves can you put after the decision so both routes share them?',
- why:'Both branches can meet at column three on the middle row. After the decision, two Right moves finish either route.',
- answer:[{type:'bridge',body:route('right','right'),other:route('up','right','right','down')},loop(2,'right')]},
- {level:2,name:'Bridge and Box',start:[0,1],goal:[4,1],parcel:[3,1],water:[[1,1]],bridge:true,tools:['right','up','down','pick','bridge','repeat'],needs:'bridge',
- task:'Make both routes collect the parcel and reach the flag. Can you do it with one Pick up parcel block shared by both routes?',
- why:'Send both branches to the parcel square. Snapping Pick up and Right after the decision makes those commands run for either branch.',
- answer:[{type:'bridge',body:[loop(3,'right')],other:[...route('down'),loop(3,'right'),...route('up')]},...route('pick','right')]},
- {level:2,name:'Double Step',start:[0,3],goal:[4,1],water:[[0,2],[1,2],[2,1],[3,1]],tools:['right','up','repeat'],needs:'nested',limit:6,
- task:'Use a Repeat inside another Repeat to cross the board in six moves.',
- why:'The inner loop moves Right twice. Then Up runs once. The outer loop runs that entire three-move pattern twice.',
- answer:[{type:'repeat',times:2,body:[loop(2,'right'),...route('up')]}]}
+ {level:2,name:'Bridge or Detour',markBlockedPuddle:true,start:[0,1],goal:[4,1],water:[[1,1]],bridge:true,tools:['right','up','down','repeat','bridge'],needs:'bridge',
+ task:'Use If bridge is open to choose a route. Your program must work with the bridge open and closed.',
+ why:'The open branch can cross the middle row. The closed branch must go around the puddle before returning to the flag.',
+ answer:[{type:'bridge',body:[loop(4,'right')],other:[...route('up'),loop(4,'right'),...route('down')]}]}
 ];
-// Buttons show grade bands. Captions turn internal block names into readable labels.
-const labels = ['Grades 3–4','Grades 5–6','Grades 7–8'];
-const captions = {pick:'Pick up parcel',until:'Repeat until at flag',bridge:'If bridge is open',nested:'a Repeat block inside another Repeat block'};
-// Keep track of the selected puzzle and use generation to identify the current run.
+const labels = ['Grades 3–4','Grades 5–6','Grades 7–8 stretch'];
+const captions = {pick:'Pick up parcel',until:'Repeat until at flag',bridge:'If bridge is open'};
 let workspace, puzzle, level = 0, generation = 0;
-// Two squares match when both their column and row match.
+// The workspace is rebuilt on puzzle changes; observe the container only once.
+// A narrow screen uses a horizontal block tray to leave room for the program.
+const narrowWorkspace = () => get('workspace').clientWidth < 520;
+let hubResizePending = false;
+function resizeLearningWorkspace() {
+  if (hubResizePending) return;
+  hubResizePending = true;
+  requestAnimationFrame(() => {
+    hubResizePending = false;
+    if (workspace) Blockly.svgResize(workspace);
+  });
+}
+window.addEventListener('resize', resizeLearningWorkspace);
+if ('ResizeObserver' in window) {
+  const hubResizeObserver = new ResizeObserver(resizeLearningWorkspace);
+  hubResizeObserver.observe(get('workspace'));
+}
+
 const same = (a,b) => Boolean(a && b && a[0] === b[0] && a[1] === b[1]);
 
 // Build custom Blockly blocks. Repeat and decision blocks contain more blocks.
 function defineBlocks() {
-  // Top and bottom connections let blocks snap together. A slot holds blocks inside a loop or decision.
   const statements = {previousStatement:null,nextStatement:null};
   const slot = name => ({type:'input_statement',name});
   Blockly.defineBlocksWithJsonArray([
@@ -169,25 +161,20 @@ function defineBlocks() {
     {type:'bridge',message0:'If bridge is open %1 else %2',args0:[slot('DO'),slot('ELSE')],colour:155,...statements}
   ]);
 }
-// Show just the blocks listed for the selected puzzle.
 function toolbox() {
   return {kind:'flyoutToolbox',contents:puzzle.tools.map(type=>({kind:'block',type}))};
 }
-// Turn a starter stack into the saved format Blockly can load.
 function blockState(steps) {
   if (!steps.length) return;
   const [step,...rest] = steps;
   const saved = {type:step.type};
   if (step.times) saved.fields = {TIMES:step.times};
-  // DO holds the inner commands. ELSE holds the other branch of a decision.
   for (const [name,branch] of [['DO',step.body],['ELSE',step.other]]) {
     if (branch?.length) (saved.inputs ??= {})[name] = {block:blockState(branch)};
   }
-  // Save the next block underneath and repeat until the stack is complete.
   if (rest.length) saved.next = {block:blockState(rest)};
   return saved;
 }
-// Read a pupil’s blocks from top to bottom, including any blocks tucked inside.
 function readStack(block) {
   const steps = [];
   for (let current = block; current; current = current.getNextBlock()) {
@@ -201,56 +188,42 @@ function readStack(block) {
 // Simulate each command and remember where the robot went for the animation.
 function simulate(steps,start,open) {
   let position = start, moves = 0, commands = 0, collected = false, issue = '';
-  // Keep the visited squares for the animation and record which block types actually ran.
   const trail = [start];
-  let pickupIndex = -1;
   const used = new Set();
   function execute(stack) {
     for (const step of stack) {
       if (issue) return;
-      // Cut off runaway programs so a loop cannot keep the page busy indefinitely.
       if (++commands > 100) { issue = 'The program kept going too long. Check whether your loop can reach its stopping point.'; return; }
       used.add(step.type);
-      // A move changes the row or column. Check the edge and puddles before advancing.
       if (directions[step.type]) {
         const [dx,dy,label] = directions[step.type];
         const next = [position[0]+dx,position[1]+dy];
         moves++;
         if (next.some((n,i)=>n<0 || n>=(i ? 4 : 5))) issue = 'Move '+moves+' tried to leave the board. Check '+label+'.';
-        else if (!open && puzzle.water?.some(cell=>same(next,cell))) issue = 'Move '+moves+' hit a puddle. '+(puzzle.puddleHints?.[step.type] ?? 'Change the route before that move.');
+        else if (!open && puzzle.water?.some(cell=>same(next,cell))) issue = 'Move '+moves+' hit a puddle. Change the route before that move.';
         else { position = next; trail.push(next); }
-      // The robot can pick up the parcel once, while standing on its square.
       } else if (step.type === 'pick') {
-        if (same(position,puzzle.parcel) && !collected) {
-          collected = true;
-          pickupIndex = trail.length - 1;
-        }
+        if (same(position,puzzle.parcel) && !collected) collected = true;
         else issue = 'Pick up parcel ran where there was no parcel to pick up.';
-      // A counted loop runs its inner stack once per repetition.
       } else if (step.type === 'repeat') {
-        if (step.body.some(item => item.type === 'repeat')) used.add('nested');
         for (let i=0; i<step.times && !issue; i++) execute(step.body);
-      // Check for the flag before each pass. A robot already at the flag skips the inner stack.
       } else if (step.type === 'until') {
         for (let i=0; !same(position,puzzle.goal) && !issue; i++) {
           if (i === 20 || !step.body.length) { issue = 'Repeat until did not reach the flag. Check the blocks inside it.'; break; }
           execute(step.body);
         }
-      // The bridge condition chooses which of the two inner stacks runs.
       } else if (step.type === 'bridge') execute(open ? step.body : step.other);
     }
   }
-  // Run the whole program, then check where it finished and any extra puzzle rules.
   execute(steps);
   if (!issue && !same(position,puzzle.goal)) issue = 'The robot stopped before or beyond the flag. Follow the moves and check where the last block leaves it.';
   if (!issue && puzzle.parcel && !collected) issue = 'The robot reached the flag without the parcel. Add Pick up parcel when it is standing on the parcel.';
   if (!issue && puzzle.limit && moves > puzzle.limit) issue = 'You reached the flag in '+moves+' moves. Try to use '+puzzle.limit+' or fewer.';
   if (!issue && puzzle.needs && !used.has(puzzle.needs)) issue = 'You reached the flag. Now try using '+(captions[puzzle.needs] || 'Repeat')+' as the puzzle asks.';
-  return {trail,moves,issue,pickupIndex};
+  return {trail,moves,issue};
 }
 
-// Refresh the board from the robot’s current position and highlight the route so far.
-function draw(position,trail=[],open=false,collected=false) {
+function draw(position,trail=[],open=false) {
   const board = get('board');
   board.replaceChildren();
   board.setAttribute('aria-label','Robot at column '+(position[0]+1)+', row '+(position[1]+1)+'. Flag at column '+(puzzle.goal[0]+1)+', row '+(puzzle.goal[1]+1)+'.');
@@ -258,27 +231,20 @@ function draw(position,trail=[],open=false,collected=false) {
     const cell = document.createElement('div'), at = [x,y];
     cell.className = trail.some(point=>same(point,at)) ? 'cell visited' : 'cell';
     cell.textContent = same(at,position) ? '🤖' : same(at,puzzle.goal) ? '⭐' :
-      !collected && same(at,puzzle.parcel) ? '📦' : puzzle.water?.some(point=>same(point,at)) ? (open ? '🌉' : '💧') : '';
-    if (cell.textContent === '💧') {
+      same(at,puzzle.parcel) ? '📦' : puzzle.water?.some(point=>same(point,at)) ? (open ? '🌉' : '💧') : '';
+    // Mark the puddle as off-limits. An open bridge has its own icon.
+    if (puzzle.markBlockedPuddle && cell.textContent === '💧') {
       const drop = document.createElement('span');
       drop.className = 'water-drop';
-      drop.textContent = '💧';
+      drop.textContent = cell.textContent;
       cell.replaceChildren(drop);
       cell.classList.add('blocked-puddle');
       cell.setAttribute('role','img');
       cell.setAttribute('aria-label','Puddle, no entry');
     }
-    if (same(at,position) && same(at,puzzle.goal)) {
-      const flag = document.createElement('span');
-      flag.className = 'flag-marker';
-      flag.textContent = '⭐';
-      cell.classList.add('at-flag');
-      cell.append(flag);
-    }
     board.append(cell);
   }
 }
-// Turn the worked solution into readable steps. Parentheses show blocks that go inside another block.
 function describe(steps) {
   return steps.map(step=>{
     if (step.type==='repeat') return 'Repeat '+step.times+' times ('+describe(step.body)+')';
@@ -287,7 +253,6 @@ function describe(steps) {
     return directions[step.type]?.[2] || captions[step.type];
   }).join(' → ');
 }
-// Build a menu button and mark whether it is the current selection.
 function button(label,active,action) {
   const element = document.createElement('button');
   element.textContent = label;
@@ -295,14 +260,12 @@ function button(label,active,action) {
   element.onclick = action;
   return element;
 }
-// Open a puzzle. Changing the generation tells any earlier animation to stop.
 function load(selected) {
   generation++;
   puzzle = selected;
   get('levels').replaceChildren(...labels.map((label,i)=>button(label,i===level,()=>selectLevel(i))));
-  const choices = puzzles.filter(item=>item.level===level);
+  const choices = puzzles.filter(item=>item.level===level || (level===1 && item.level===0));
   get('puzzles').replaceChildren(...choices.map(item=>button(item.name,item===puzzle,()=>load(item))));
-  // Replace the on-screen instructions, feedback and worked example for this puzzle.
   get('title').textContent = puzzle.name;
   get('task').textContent = puzzle.task;
   get('why').textContent = puzzle.why;
@@ -314,24 +277,26 @@ function load(selected) {
     get('feedback').textContent = 'Blockly could not load. Check your internet connection and refresh.';
     return;
   }
-  // Give the puzzle a fresh workspace and load a starter stack when the task calls for one.
   workspace?.dispose();
-  workspace = Blockly.inject('workspace',{toolbox:toolbox(),trashcan:true});
+  workspace = Blockly.inject('workspace',{
+    toolbox:toolbox(), trashcan:true,
+    media:'https://cdn.jsdelivr.net/npm/blockly@12.3.1/media/',
+    horizontalLayout:narrowWorkspace(), toolboxPosition:'start',
+    zoom:{controls:true,startScale:.9,minScale:.45,maxScale:2.5,pinch:true,wheel:false},
+    move:{scrollbars:true,drag:true}
+  });
   if (puzzle.starter) Blockly.serialization.workspaces.load({blocks:{
-    languageVersion:0,blocks:[{...blockState(puzzle.starter),x:190,y:28}]
+    languageVersion:0,blocks:[{...blockState(puzzle.starter),x:25,y:25}]
   }},workspace);
   get('run').disabled = get('reset').disabled = false;
+  resizeLearningWorkspace();
 }
-// Open the first puzzle in the chosen grade band.
 function selectLevel(next) {
   level = next;
   load(puzzles.find(item=>item.level===level));
 }
-// Reset by opening the same puzzle again from its starting state.
 get('reset').onclick = ()=>load(puzzle);
-// When Run is clicked, read the pupil’s stack and test it against the puzzle.
 get('run').onclick = async ()=>{
-  // A program must be one connected stack so its execution order is clear.
   const stacks = workspace.getTopBlocks(true);
   if (stacks.length!==1) {
     get('feedback').textContent = stacks.length ? 'Snap your blocks into one program, then run again.' : 'Drag a block into the workspace first.';
@@ -339,38 +304,28 @@ get('run').onclick = async ()=>{
   }
   const steps = readStack(stacks[0]);
   const run = generation;
-  // Some puzzles run the same blocks from another square or with the bridge open as well.
   const cases = [{start:puzzle.start,open:false,label:puzzle.bridge ? 'Bridge closed. ' : puzzle.alternate ? 'First start. ' : ''}];
   if (puzzle.alternate) cases.push({start:puzzle.alternate,open:false,label:'Second start. '});
   if (puzzle.bridge) cases.push({start:puzzle.start,open:true,label:'Bridge open. '});
-  // Disable Run during playback so two runs cannot overlap.
   get('run').disabled = true;
   for (const test of cases) {
     const result = simulate(steps,test.start,test.open);
     get('feedback').textContent = test.label+'Running your blocks…';
-    // Draw one square at a time, leaving a short pause so pupils can follow the route.
     for (const [index,position] of result.trail.entries()) {
       if (run!==generation) return;
-      const collected = result.pickupIndex >= 0 && index >= result.pickupIndex;
-      draw(position,result.trail.slice(0,index+1),test.open,collected);
-      if (index === result.pickupIndex) get('feedback').textContent = test.label+'Parcel picked up.';
-      await new Promise(resolve=>setTimeout(resolve,index === result.pickupIndex ? 650 : 220));
+      draw(position,result.trail.slice(0,index+1),test.open);
+      await new Promise(resolve=>setTimeout(resolve,220));
     }
     if (run!==generation) return;
-    // Stop on the first failed test and show the reason and the explanation.
     if (result.issue) {
       get('feedback').textContent = test.label+result.issue;
-      get('explanation').open = true;
       get('run').disabled = false;
       return;
     }
   }
-  // Reaching here means every required test passed.
   get('feedback').textContent = cases.length>1 ? 'Correct! Your program worked in both tests.' : 'Correct! Your program reached the goal.';
-  get('explanation').open = true;
   get('run').disabled = false;
 };
-// Register the block shapes and open the first Grades 3–4 puzzle when the page loads.
 if (typeof Blockly!=='undefined') defineBlocks();
 selectLevel(0);
 </script>
