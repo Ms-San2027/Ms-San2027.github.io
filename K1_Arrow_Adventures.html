@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>K1 Arrow Adventures</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4efff;color:#30204d;font:600 18px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:12px;text-align:center}header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}h1{font-size:clamp(24px,5vw,38px);margin:12px 0}button,a{font:inherit;border:0;border-radius:15px;padding:12px 16px;background:#6945a5;color:white;cursor:pointer;text-decoration:none;min-height:48px}button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible{outline:4px solid #f0a128;outline-offset:3px}.panel{background:white;border-radius:24px;padding:14px;margin:12px 0;box-shadow:0 4px 15px #38206115}.board{display:grid;gap:5px;max-width:480px;margin:12px auto}.cell{padding:0;min-height:0;aspect-ratio:1;position:relative;background:#e5f4d9;color:#254a34;border:2px solid #b5d59d;font-size:clamp(24px,8vw,52px);border-radius:12px;display:grid;place-items:center}.wall{background:#a9c5a4;border:0;opacity:.75}.animal{position:absolute;top:0;left:3px;font-size:.48em;line-height:1.1}.current{outline:4px solid #f5ae36;outline-offset:-4px}.palette,.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0}.piece{background:#e8ddff;color:#40236e;font-size:34px;min-width:60px;padding:4px 12px}.selected{outline:4px solid #7545bd;background:#d4b9ff}.go{background:#247747}.reset{background:#596477}.demo{background:#a05413}.message{min-height:3em;margin:8px 0}.stars{font-size:26px;letter-spacing:5px}.overlay{position:fixed;inset:0;background:#30204dbb;display:grid;place-items:center;padding:16px;z-index:5}.overlay>div{background:white;border-radius:25px;padding:24px;max-width:400px;text-align:center}.overlay[hidden]{display:none}#next[hidden]{display:none}@media(max-width:380px){main{padding:7px}.panel{padding:8px}.board{gap:3px}.piece{min-width:48px}}
+.cell:disabled{opacity:1}.animal{inset:0;display:grid;place-items:center;font-size:1em;z-index:3;pointer-events:none}.animal svg{width:100%;height:100%;filter:drop-shadow(0 2px 2px #63475a55)}.arrow{width:76%;height:76%;display:block}.piece svg{width:38px;height:38px;vertical-align:middle}.piece{min-width:48px;padding:5px}.entry{background:#fff1cc;border:2px dashed #d8a54e}.outside{visibility:hidden}.board{max-width:560px}.practice{background:#fff6dc;border:2px solid #e6bd6c;border-radius:16px;padding:8px;margin:10px 0}.practice[hidden]{display:none}.practice .board{max-width:280px}.animal{animation:hop .28s ease-out}@keyframes hop{from{transform:translateY(-14%)}to{transform:translateY(0)}}
+
+button,a{touch-action:manipulation}
+/* Drag only the arrow tile; the rest of the page can scroll and pinch-zoom. */
+.piece{touch-action:pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;min-width:48px;min-height:48px}
+.piece.dragging{opacity:.6;cursor:grabbing}
+.drag-preview{position:fixed;left:0;top:0;width:58px;height:58px;z-index:20;pointer-events:none;display:grid;place-items:center;border-radius:14px;background:#e8ddff;border:2px solid #6945a5;box-shadow:0 5px 18px #30204d50}
+.cell.drop-target{outline:4px solid #7545bd;outline-offset:-4px;background:#d4b9ff}
+.cell{user-select:none;-webkit-user-select:none}
+.stars{font-size:clamp(18px,5vw,26px);letter-spacing:clamp(1px,1vw,5px);overflow-wrap:anywhere}
+@media(max-width:440px){.panel{padding:8px}.board{gap:3px}.cell{border-radius:8px}.actions button{padding:10px 12px}.palette{gap:6px}}
+@media(orientation:landscape) and (min-width:600px) and (max-height:520px){
+ main{max-width:920px;padding:8px}h1{margin:4px 0;font-size:26px}.stars{font-size:18px}
+ .panel{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:6px;align-items:start;margin:6px 0;padding:8px}
+ #level{grid-column:1/-1}.cell{font-size:clamp(22px,4vw,34px);line-height:1}#board,#practice{grid-column:1;grid-row:2/5;width:100%;max-width:min(100%,360px);margin:0 auto}
+ #palette{grid-column:2;grid-row:2;margin:0} .actions{grid-column:2;grid-row:3;margin:0} .message{grid-column:2;grid-row:4;margin:0;font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){.animal{animation:none}}
+</style></head><body><main><header><a href="https://ms-san2027.github.io/">🏠 Home</a><button id="hear">🔊 Listen</button></header><h1>🐰 Arrow Adventures</h1><div id="stars" class="stars" aria-label="Progress"></div><section class="panel"><div id="level"></div><div id="practice" class="practice" hidden><strong>👀 Watch and learn</strong><div id="example" class="board"></div></div><div id="board" class="board" aria-label="Maze"></div><div id="palette" class="palette" aria-label="Choose an arrow"></div><div class="actions"><button id="go" class="go">▶ Go!</button><button id="reset" class="reset">↺ Try again</button><button id="demo" class="demo">👀 Show me</button><button id="next" hidden>Next ➜</button></div><p id="msg" class="message" role="status" aria-live="polite"></p></section></main><div id="welcome" class="overlay"><div><h1>🐰🥕</h1><p>Help the rabbit find its carrot!</p><button id="start" class="go">▶ Start</button></div></div><script>
+// Short, self-contained sound effects; unlock audio on a real user gesture.
+let arrowAudio;
+function unlockArrowAudio(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;arrowAudio ||= new A();if(arrowAudio.state==='suspended')arrowAudio.resume().catch(()=>{});}catch(e){}}
+document.addEventListener('pointerdown',unlockArrowAudio,true);document.addEventListener('keydown',unlockArrowAudio,true);document.addEventListener('click',unlockArrowAudio,true);
+function arrowSfx(kind){try{if(!arrowAudio||arrowAudio.state!=='running')return;const t=arrowAudio.currentTime,o=arrowAudio.createOscillator(),g=arrowAudio.createGain(),hop=kind==='hop',dur=hop?.16:.085;o.type='sine';o.frequency.setValueAtTime(hop?280:680,t);o.frequency.exponentialRampToValueAtTime(hop?520:360,t+dur*.65);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(hop?.085:.11,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(arrowAudio.destination);o.start(t);o.stop(t+dur+.01);o.onended=()=>{o.disconnect();g.disconnect()};}catch(e){}}
+
+const levels=[{w:4,h:2,path:[[0,0],[1,0],[2,0],[3,0]],intro:['R']},{w:3,h:3,path:[[0,2],[0,1],[0,0],[1,0],[2,0]],intro:['U']},{w:4,h:3,path:[[0,0],[1,0],[1,1],[1,2],[2,2],[3,2]],intro:['D']},{w:4,h:3,path:[[3,2],[2,2],[1,2],[1,1],[1,0],[0,0]],intro:['L']},{w:5,h:4,path:[[0,3],[1,3],[2,3],[2,2],[3,2],[4,2],[4,1],[4,0],[3,0],[2,0]],intro:[]},
+{w:4,h:4,path:[[3,0],[2,0],[2,1],[2,2],[1,2],[0,2],[0,3]],intro:[]},
+{w:5,h:4,path:[[2,0],[2,1],[1,1],[0,1],[0,2],[0,3],[1,3],[2,3],[3,3]],intro:[]},
+{w:5,h:4,path:[[2,3],[2,2],[3,2],[4,2],[4,1],[4,0],[3,0],[2,0],[1,0]],intro:[]},
+{w:5,h:5,path:[[0,4],[1,4],[2,4],[2,3],[2,2],[1,2],[0,2],[0,1],[0,0],[1,0],[2,0]],intro:[]},
+{w:5,h:5,path:[[4,4],[3,4],[2,4],[2,3],[2,2],[3,2],[4,2],[4,1],[4,0],[3,0],[2,0],[1,0],[0,0]],intro:[]}];
+const dirs={R:[1,0,'right'],U:[0,-1,'up'],D:[0,1,'down'],L:[-1,0,'left']};const $=id=>document.getElementById(id),key=p=>p.join(','),wait=ms=>new Promise(r=>setTimeout(r,ms));let n=0,placed={},selected='RR',pos,busy=false,won=false,epoch=0,completed=0,last='',started=false;const L=()=>levels[n];
+const rabbit=`<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="59" rx="39" ry="35" fill="#fff" stroke="#815d87" stroke-width="3"/><ellipse cx="34" cy="27" rx="13" ry="24" fill="white" stroke="#815d87" stroke-width="3"/><ellipse cx="66" cy="27" rx="13" ry="24" fill="white" stroke="#815d87" stroke-width="3"/><ellipse cx="34" cy="26" rx="6" ry="16" fill="#ff8dbb"/><ellipse cx="66" cy="26" rx="6" ry="16" fill="#ff8dbb"/><ellipse cx="50" cy="65" rx="39" ry="31" fill="white" stroke="#815d87" stroke-width="3"/><circle cx="36" cy="59" r="5" fill="#38243d"/><circle cx="64" cy="59" r="5" fill="#38243d"/><ellipse cx="50" cy="71" rx="7" ry="5" fill="#f279a7"/><path d="M50 75 Q44 84 38 77 M50 75 Q56 84 62 77" fill="none" stroke="#815d87" stroke-width="2"/></svg>`;
+function say(t){last=t;if(started&&'speechSynthesis'in window){speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.83;speechSynthesis.speak(u)}}function message(t){$('msg').textContent=t;say(t)}function direction(a,b){return Object.keys(dirs).find(d=>a[0]+dirs[d][0]===b[0]&&a[1]+dirs[d][1]===b[1])}function entry(l){let p=l.path[0];return p[0]===0?[-1,p[1]]:p[0]===l.w-1?[l.w,p[1]]:p[1]===0?[p[0],-1]:[p[0],l.h]}
+function pieces(l){let p=[entry(l),...l.path];return p.slice(1,-1).map((v,i)=>direction(p[i],v)+direction(v,p[i+2]))}function available(){let a=new Set();for(let i=0;i<=n;i++)pieces(levels[i]).forEach(d=>a.add(d));return [...a]}function name(d){return d[0]===d[1]?'Straight '+dirs[d[1]][2]:'Turn from '+dirs[d[0]][2]+' to '+dirs[d[1]][2]}
+function arrow(d){let a=dirs[d[0]],b=dirs[d[1]],x=50+b[0]*34,y=50+b[1]*34,sx=50-a[0]*34,sy=50-a[1]*34;return `<svg class="arrow" viewBox="0 0 100 100" aria-hidden="true"><path d="M${sx} ${sy} Q50 50 ${x} ${y}" fill="none" stroke="#6945a5" stroke-width="12" stroke-linecap="round"/><path d="M${x-b[0]*18+b[1]*13} ${y-b[1]*18-b[0]*13} L${x} ${y} L${x-b[0]*18-b[1]*13} ${y-b[1]*18+b[0]*13}" fill="none" stroke="#6945a5" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
+function board(el,l,arr,at,interactive){let e=entry(l),goal=key(l.path.at(-1)),paths=new Set(l.path.map(key)),minX=Math.min(0,e[0]),maxX=Math.max(l.w-1,e[0]),minY=Math.min(0,e[1]),maxY=Math.max(l.h-1,e[1]);el.style.gridTemplateColumns=`repeat(${maxX-minX+1},minmax(0,1fr))`;el.replaceChildren();for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){let k=key([x,y]),b=document.createElement('button');b.className='cell';b.disabled=true;if(k===key(e)){b.classList.add('entry');b.setAttribute('aria-label','Rabbit start')}else if(!paths.has(k)){b.classList.add(x<0||y<0||x>=l.w||y>=l.h?'outside':'wall');b.textContent='🌿'}else{b.innerHTML=k===goal?'🥕':arr[k]?arrow(arr[k]):'·';b.disabled=!interactive||busy||won||k===goal;b.setAttribute('aria-label',k===goal?'Carrot':`Path square ${x+1}, ${y+1}${arr[k]?', '+name(arr[k]):''}`);if(interactive&&!b.disabled){b.dataset.pathSquare=k;b.onclick=()=>put(k,selected)}}if(k===key(at)){let a=document.createElement('span');a.className='animal';a.style.background=k===key(e)?'#fff1cc':'#e5f4d9';a.style.borderRadius='10px';a.innerHTML=rabbit;b.append(a)}el.append(b)}}
+function render(){$('level').textContent='Level '+(n+1)+' of '+levels.length;$('stars').textContent='★'.repeat(completed)+'☆'.repeat(levels.length-completed);board($('board'),L(),placed,pos,true);$('palette').replaceChildren();for(let d of available()){let b=document.createElement('button');b.className='piece'+(d===selected?' selected':'');b.innerHTML=arrow(d);b.setAttribute('aria-label',name(d));b.setAttribute('aria-pressed',d===selected);b.disabled=busy||won;b.dataset.arrow=d;b.onclick=()=>choose(d,true);$('palette').append(b)}$('go').disabled=busy||won;$('demo').disabled=busy||won;$('next').hidden=!won;$('next').textContent=n===levels.length-1?'↺ Play again':'Next ➜'}function choose(d,announce=false){if(busy||won||!available().includes(d))return;selected=d;for(const b of $('palette').querySelectorAll('.piece')){let yes=b.dataset.arrow===d;b.classList.toggle('selected',yes);b.setAttribute('aria-pressed',String(yes))}if(announce)say(name(d)+'. Tap a path square.')}
+function put(k,d){if(busy||won||!available().includes(d)||!L().path.slice(0,-1).some(p=>key(p)===k))return;placed[k]=d;arrowSfx('pop');pos=entry(L());render()}function setup(){clearDrag();epoch++;busy=false;won=false;placed={};pos=entry(L());selected=available()[0];$('practice').hidden=true;$('board').hidden=false;$('board').style.display='grid';render();message('Drag an arrow, or choose an arrow and tap a path square. Then press Go.');}
+function example(d){let a=dirs[d[0]],b=dirs[d[1]],c=[1,1],first=[1-a[0],1-a[1]],end=[1+b[0],1+b[1]];return {w:3,h:3,path:[c,end],start:first}}
+async function demo(all=false){let e=++epoch;busy=true;render();$('practice').hidden=false;$('board').style.display='none';let prev=n?new Set(levels.slice(0,n).flatMap(pieces)):new Set(),ds=all?available():available().filter(d=>!prev.has(d));if(!ds.length)ds=[available()[0]];for(let d of ds){if(e!==epoch)return;let l=example(d),a=l.start,c=l.path[0],end=l.path[1],arr={[key(c)]:d}; // dedicated example, not challenge
+let ex={w:3,h:3,path:[a,c,end]};board($('example'),ex,arr,a,false);message(name(d)+'. Watch the rabbit.');await wait(1700);if(e!==epoch)return;arrowSfx('hop');board($('example'),ex,arr,c,false);await wait(650);if(e!==epoch)return;arrowSfx('hop');board($('example'),ex,arr,end,false);await wait(650)}if(e!==epoch)return;$('practice').hidden=true;$('board').style.display='grid';busy=false;render();message('Your turn! Drag or tap arrows onto the path, then press Go.')}
+async function run(){let e=++epoch;busy=true;let l=L(),prior=entry(l);pos=prior;render();await wait(450);if(e!==epoch)return;pos=l.path[0];arrowSfx('hop');render();let visited=new Set(),goal=key(l.path.at(-1));for(let i=0;i<40;i++){if(e!==epoch)return;let k=key(pos);if(k===goal){won=true;busy=false;completed=Math.max(completed,n+1);render();message(n===levels.length-1?'Wonderful! You finished all ten levels!':'Well done! You found the carrot!');return}let d=placed[k];if(!d||visited.has(k)||d[0]!==direction(prior,pos))break;visited.add(k);let q=[pos[0]+dirs[d[1]][0],pos[1]+dirs[d[1]][1]];if(!l.path.some(p=>key(p)===key(q)))break;await wait(650);if(e!==epoch)return;prior=pos;pos=q;arrowSfx('hop');render()}busy=false;render();message('Almost! Check the arrows and try again.')}
+// Pointer Events deliberately replace native HTML drag/drop. A drag carries its
+// own immutable arrow value, so changing the palette selection cannot change it.
+let drag=null, tapCandidate=null, suppressClickUntil=0;
+const activeTouches=new Set();let multiTouch=false;
+function clearDrag(){
+ if(!drag)return;
+ const old=drag;drag=null;
+ old.source.classList.remove('dragging');
+ old.preview?.remove();old.target?.classList.remove('drop-target');
+ if(old.source.hasPointerCapture(old.id))old.source.releasePointerCapture(old.id);
+}
+function blockClick(){suppressClickUntil=performance.now()+700}
+function squareAt(x,y){
+ const b=document.elementFromPoint(x,y)?.closest('#board .cell[data-path-square]');
+ return b&&!b.disabled?b:null;
+}
+document.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch'){
+  activeTouches.add(e.pointerId);
+  if(activeTouches.size>1){multiTouch=true;tapCandidate=null;clearDrag();blockClick();return}
+ }
+ if(!e.isPrimary||e.button!==0||multiTouch)return;
+ suppressClickUntil=0;
+ // Commit a clean touch tap on pointerup. Some mobile browsers omit the
+ // follow-up click immediately after a drag; keyboard/mouse keep native clicks.
+ if(e.pointerType==='touch'){
+  const control=e.target.closest('button:not(:disabled),a[href]');
+  tapCandidate=control?{id:e.pointerId,control,x:e.clientX,y:e.clientY}:null;
+ }
+ const source=e.target.closest('#palette .piece[data-arrow]');
+ if(!source||source.disabled||busy||won)return;
+ drag={id:e.pointerId,source,arrow:source.dataset.arrow,x:e.clientX,y:e.clientY,moved:false,preview:null,target:null};
+ // Do not cancel pointerdown: a short tap must still become a normal click.
+ source.setPointerCapture(e.pointerId);
+},true);
+document.addEventListener('pointermove',e=>{
+ if(tapCandidate?.id===e.pointerId&&Math.hypot(e.clientX-tapCandidate.x,e.clientY-tapCandidate.y)>8)tapCandidate=null;
+ if(!drag||drag.id!==e.pointerId)return;
+ if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+ if(!drag.moved){
+  drag.moved=true;choose(drag.arrow);drag.source.classList.add('dragging');
+  drag.preview=document.createElement('div');
+  drag.preview.className='drag-preview';drag.preview.setAttribute('aria-hidden','true');
+  drag.preview.innerHTML=arrow(drag.arrow);document.body.append(drag.preview);
+ }
+ drag.preview.style.transform=`translate(${e.clientX-29}px,${e.clientY-29}px)`;
+ const target=squareAt(e.clientX,e.clientY);
+ if(target!==drag.target){drag.target?.classList.remove('drop-target');target?.classList.add('drop-target');drag.target=target}
+},true);
+document.addEventListener('pointerup',e=>{
+ if(drag&&drag.id===e.pointerId){
+  const {moved,arrow:d}=drag;
+  const target=moved?squareAt(e.clientX,e.clientY):null;
+  clearDrag();
+  if(moved){
+   tapCandidate=null;blockClick();
+   if(target){choose(d);put(target.dataset.pathSquare,d)}
+  }
+ }
+ if(tapCandidate?.id===e.pointerId){
+  const t=tapCandidate;tapCandidate=null;
+  if(!multiTouch&&activeTouches.size===1&&t.control.isConnected&&
+     document.elementFromPoint(e.clientX,e.clientY)?.closest('button,a')===t.control&&
+     Math.hypot(e.clientX-t.x,e.clientY-t.y)<=8){
+   blockClick();t.control.click();
+  }
+ }
+ activeTouches.delete(e.pointerId);if(multiTouch){blockClick();if(!activeTouches.size)multiTouch=false}
+},true);
+document.addEventListener('pointercancel',e=>{
+ if(tapCandidate?.id===e.pointerId)tapCandidate=null;
+ if(drag?.id===e.pointerId){clearDrag();blockClick()}
+ activeTouches.delete(e.pointerId);if(multiTouch){blockClick();if(!activeTouches.size)multiTouch=false}
+},true);
+document.addEventListener('lostpointercapture',e=>{
+ if(drag?.id===e.pointerId){clearDrag();blockClick()}
+},true);
+window.addEventListener('blur',()=>{if(drag){clearDrag();blockClick()}activeTouches.clear();multiTouch=false;tapCandidate=null});
+document.addEventListener('click',e=>{
+ // A completed drag must never cause a second tap/placement after release.
+ if(e.detail!==0&&performance.now()<suppressClickUntil){e.preventDefault();e.stopImmediatePropagation()}
+},true);
+$('start').onclick=()=>{started=true;$('welcome').hidden=true;setup();demo()};$('hear').onclick=()=>say(last);$('go').onclick=run;$('reset').onclick=()=>{setup();$('board').style.display='grid'};$('demo').onclick=()=>demo(true);$('next').onclick=()=>{if(n===levels.length-1){n=0;completed=0}else n++;setup();demo()};setup();
+</script></body></html>
